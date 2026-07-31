@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verify your email — SewaSathi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<header class="site-header app-header"><div class="wrap header-inner"><a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a></div></header>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>Verify your email</h1>
+    <p class="auth-sub">Your account isn't verified yet. Enter the code from your email.</p>
+    <div class="alert" id="alertBox"></div>
+    <div class="field"><label>Verification code</label><input type="text" id="otp" maxlength="6"></div>
+    <button class="btn btn-primary btn-lg btn-block" id="verifyBtn">Verify</button>
+    <button class="btn btn-outline btn-lg btn-block" id="resendBtn" style="margin-top:10px;">Resend code</button>
+  </div>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+const userId = sessionStorage.getItem("ss_pending_user_id");
+if (!userId) window.location.href = "login.html";
+
+document.getElementById("verifyBtn").addEventListener("click", async () => {
+  const alertBox = document.getElementById("alertBox");
+  const { data } = await api("/auth/verify_otp.php", { method: "POST", body: { user_id: userId, otp: otp.value } });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, "Verified! Redirecting to login…", "success");
+  setTimeout(() => window.location.href = "login.html", 1200);
+});
+
+document.getElementById("resendBtn").addEventListener("click", async () => {
+  const alertBox = document.getElementById("alertBox");
+  const { data } = await api("/auth/resend_otp.php", { method: "POST", body: { user_id: userId } });
+  showAlert(alertBox, data.message, data.success ? "success" : "error");
+});
+</script>
+</body>
+</html>

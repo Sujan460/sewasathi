@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Membership — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .plans-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;max-width:760px;margin:0 auto;}
+  .plan-card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius-l);padding:36px;text-align:center;}
+  .plan-card.featured{border-color:var(--orange-600);position:relative;}
+  .plan-card.featured::before{content:"Popular";position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--orange-600);color:#fff;font-size:12px;font-weight:700;padding:4px 14px;border-radius:999px;}
+  .plan-price{font-family:var(--font-display);font-size:40px;color:var(--navy-900);margin:14px 0 4px;}
+  .plan-price span{font-size:15px;color:var(--slate);font-weight:400;}
+  .plan-perks{text-align:left;margin:24px 0;padding:0;list-style:none;}
+  .plan-perks li{padding:8px 0;font-size:14.5px;color:var(--slate);}
+  .plan-perks li::before{content:"✓ ";color:var(--orange-600);font-weight:700;}
+  .current-badge{display:inline-block;background:#E7F6EE;color:#146C43;font-size:12.5px;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:12px;}
+</style>
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<main class="section" style="padding-top:56px;">
+  <div class="wrap" style="text-align:center;margin-bottom:44px;">
+    <p class="section-eyebrow">Membership</p>
+    <h2>Skip the extra cost on every booking.</h2>
+    <p id="currentPlanNote" style="color:var(--slate);"></p>
+  </div>
+
+  <div class="wrap">
+    <div class="plans-grid" id="plansGrid">
+      <p>Loading plans…</p>
+    </div>
+  </div>
+</main>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script src="assets/js/payment-modal.js"></script>
+<script>
+let currentPlanId = null;
+
+async function loadStatus() {
+  const user = JSON.parse(sessionStorage.getItem("ss_user") || "null");
+  if (!user || user.role !== "customer") return;
+  const { data } = await api("/membership/status.php");
+  if (data.success) {
+    currentPlanId = data.membership.plan_id || null;
+    document.getElementById("currentPlanNote").textContent = data.membership.discount_percent
+      ? `You're on the ${data.membership.name} plan — ${data.membership.discount_percent}% off every booking.`
+      : `You're currently on the Free plan.`;
+  }
+}
+
+async function loadPlans() {
+  const { data } = await api("/membership/plans.php");
+  const grid = document.getElementById("plansGrid");
+  if (!data.success || !data.plans.length) { grid.innerHTML = "<p>Could not load plans.</p>"; return; }
+
+  grid.innerHTML = data.plans.map(p => `
+    <div class="plan-card ${p.discount_percent > 0 ? 'featured' : ''}">
+      ${currentPlanId === p.id ? '<span class="current-badge">Current Plan</span><br>' : ''}
+      <h3 style="font-size:20px;">${esc(p.name)}</h3>
+      <div class="plan-price">${p.price > 0 ? 'Rs ' + Number(p.price).toLocaleString() : 'Free'}${p.price > 0 ? `<span>/${p.duration_days} days</span>` : ''}</div>
+      <ul class="plan-perks"><li>${esc(p.perks)}</li></ul>
+      <button class="btn ${p.discount_percent > 0 ? 'btn-primary' : 'btn-outline'} btn-block" onclick="choosePlan(${p.id}, ${p.price})" ${currentPlanId === p.id ? 'disabled' : ''}>
+        ${currentPlanId === p.id ? 'Active' : (p.price > 0 ? 'Subscribe with eSewa' : 'Switch to Free')}
+      </button>
+    </div>
+  `).join("");
+}
+
+function choosePlan(planId, price) {
+  if (!requireAuth(["customer"])) return;
+
+  if (price <= 0) {
+    api("/membership/activate_free.php", { method: "POST", body: { plan_id: planId } }).then(({ data }) => {
+      alert(data.message);
+      loadStatus(); loadPlans();
+    });
+    return;
+  }
+
+  openPaymentModal({ type: "membership", id: planId, amount: price, onDone: () => { loadStatus(); loadPlans(); } });
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+(async () => { await loadStatus(); await loadPlans(); })();
+</script>
+</body>
+</html>

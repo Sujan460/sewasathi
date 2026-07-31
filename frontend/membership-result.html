@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Membership Result — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<header class="site-header app-header"><div class="wrap header-inner"><a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a></div></header>
+
+<div class="auth-wrap">
+  <div class="auth-card" style="text-align:center;">
+    <div class="result-icon" id="resultIcon"></div>
+    <h1 id="resultTitle"></h1>
+    <p class="auth-sub" id="resultMessage"></p>
+    <a href="membership.html" class="btn btn-primary btn-lg btn-block">Back to Membership</a>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(window.location.search);
+const status = params.get("status") || "failed";
+const icon = document.getElementById("resultIcon");
+const title = document.getElementById("resultTitle");
+
+if (status === "success") {
+  icon.style.background = "#E7F6EE"; icon.textContent = "✓"; icon.style.color = "#146C43";
+  title.textContent = "Membership Activated";
+} else if (status === "pending") {
+  icon.style.background = "#FFF4E0"; icon.textContent = "⏳"; icon.style.color = "#966A00";
+  title.textContent = "Payment Being Confirmed";
+} else {
+  icon.style.background = "#FDECEC"; icon.textContent = "✕"; icon.style.color = "#B3261E";
+  title.textContent = "Payment Failed";
+}
+document.getElementById("resultMessage").textContent = params.get("message") || "";
+</script>
+</body>
+</html>

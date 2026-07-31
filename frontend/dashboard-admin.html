@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .proof-thumb{max-width:60px;max-height:60px;border-radius:6px;display:block;}
+  .badge-count{background:var(--orange-600);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;margin-left:6px;}
+</style>
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<div class="dash">
+  <aside class="dash-sidebar">
+    <a href="dashboard-admin.html" class="active">📊 Overview</a>
+    <a href="#payments-section">💳 Payments <span class="badge-count" id="paymentsCount" style="display:none;"></span></a>
+    <a href="#withdrawals-section">💰 Withdrawals <span class="badge-count" id="withdrawalsCount" style="display:none;"></span></a>
+    <a href="#workers-section">👷 Professionals</a>
+    <a href="#categories-section">🗂 Categories</a>
+    <a href="#warranty-section">🛡 Warranty</a>
+    <a href="#contact-section">📩 Contact</a>
+  </aside>
+
+  <main class="dash-main">
+    <h1>Admin Overview</h1>
+
+    <div class="stat-grid" id="statGrid">
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Customers</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Professionals</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Today's Bookings</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Total Bookings</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Active Services</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Booking Revenue (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Platform Commission (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Membership Revenue (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Subscription Revenue (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Active Members</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Pending Withdrawals</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Open Warranty Claims</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Pending Professional Verifications</h2>
+      <div id="pendingList"><p>Loading…</p></div>
+    </div>
+
+    <div class="panel" id="payments-section">
+      <h2>Manual Payments Awaiting Verification</h2>
+      <p style="font-size:13px;color:var(--slate);margin-top:-10px;">Customer/worker submitted an eSewa transaction ID — confirm it actually arrived at 9762565547 before approving.</p>
+      <div id="paymentsList"><p>Loading…</p></div>
+    </div>
+
+    <div class="panel" id="withdrawals-section">
+      <h2>Withdrawal Requests</h2>
+      <div id="withdrawalsList"><p>Loading…</p></div>
+    </div>
+
+    <div class="panel" id="categories-section">
+      <h2>Manage Categories</h2>
+      <form id="addCategoryForm" style="display:flex;gap:10px;margin-bottom:18px;">
+        <input type="text" id="newCatIcon" placeholder="Icon (emoji)" style="width:90px;" maxlength="4">
+        <input type="text" id="newCatName" placeholder="Category name" required style="flex:1;">
+        <button class="btn btn-primary btn-sm">Add</button>
+      </form>
+      <div id="categoriesList"><p>Loading…</p></div>
+    </div>
+
+    <div class="panel" id="warranty-section">
+      <h2>Open Warranty Claims</h2>
+      <div id="warrantyList"><p>Loading…</p></div>
+    </div>
+
+    <div class="panel" id="contact-section">
+      <h2>Contact Messages</h2>
+      <div id="contactList"><p>Loading…</p></div>
+    </div>
+
+    <div class="panel" id="workers-section">
+      <h2>Recent Bookings</h2>
+      <div id="recentBookings"><p>Loading…</p></div>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+async function loadDashboard() {
+  const { data } = await api("/admin/dashboard.php");
+  if (!data.success) return;
+  const s = data.summary;
+  const cards = document.querySelectorAll("#statGrid .stat-value");
+  cards[0].textContent = s.total_customers;
+  cards[1].textContent = s.total_workers;
+  cards[2].textContent = s.today_bookings;
+  cards[3].textContent = s.total_bookings;
+  cards[4].textContent = s.active_services;
+  cards[5].textContent = Number(s.total_revenue).toLocaleString();
+  cards[6].textContent = Number(s.platform_commission).toLocaleString();
+  cards[7].textContent = Number(s.membership_revenue).toLocaleString();
+  cards[8].textContent = Number(s.subscription_revenue).toLocaleString();
+  cards[9].textContent = s.active_members;
+  cards[10].textContent = s.pending_withdrawals;
+  cards[11].textContent = s.open_warranty_claims;
+
+  if (s.pending_manual_payments > 0) { document.getElementById("paymentsCount").textContent = s.pending_manual_payments; document.getElementById("paymentsCount").style.display = "inline-block"; }
+  if (s.pending_withdrawals > 0) { document.getElementById("withdrawalsCount").textContent = s.pending_withdrawals; document.getElementById("withdrawalsCount").style.display = "inline-block"; }
+
+  const recent = document.getElementById("recentBookings");
+  recent.innerHTML = s.recent_bookings.length ? `
+    <table class="data-table">
+      <thead><tr><th>Category</th><th>Customer</th><th>Professional</th><th>Date</th><th>Status</th><th></th></tr></thead>
+      <tbody>${s.recent_bookings.map(b => `
+        <tr><td>${esc(b.category_name)}</td><td>${esc(b.customer_name)}</td><td>${esc(b.worker_name)}</td><td>${b.booking_date}</td><td>${badge(b.status)}</td>
+        <td>${b.status === 'completed' ? `<button class="btn btn-text btn-sm" onclick="viewBookingReport(${b.id})">View Report</button>` : ''}</td></tr>
+      `).join("")}</tbody>
+    </table>` : `<div class="empty-state">No bookings yet.</div>`;
+}
+
+async function viewBookingReport(bookingId) {
+  const { data } = await api(`/booking/report.php?booking_id=${bookingId}`);
+  if (!data.success) { alert(data.message); return; }
+  const r = data.report;
+  alert(
+    `${data.booking.category_name} — ${data.booking.customer_name} / ${data.booking.worker_name}\n\n` +
+    `Work done: ${r.work_done}\n` +
+    (r.changes_made ? `Changes made: ${r.changes_made}\n` : "") +
+    `Labour cost: Rs ${Number(r.labour_cost).toLocaleString()}\n` +
+    `Material cost: Rs ${Number(r.material_cost).toLocaleString()}\n` +
+    `Total charged: Rs ${Number(r.total_charge).toLocaleString()}`
+  );
+}
+
+async function loadPending() {
+  const box = document.getElementById("pendingList");
+  const { data } = await api("/admin/pending_workers.php");
+  if (!data.success) { box.innerHTML = "<p>Could not load.</p>"; return; }
+  if (!data.workers.length) { box.innerHTML = `<div class="empty-state">No pending applications.</div>`; return; }
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Name</th><th>Profession</th><th>Experience</th><th>Documents</th><th></th></tr></thead>
+      <tbody>
+        ${data.workers.map(w => `
+          <tr>
+            <td>${esc(w.name)}<br><span style="color:var(--slate);font-size:12.5px;">${esc(w.email)}</span></td>
+            <td>${esc(w.profession)}</td>
+            <td>${w.experience_years} yrs</td>
+            <td>
+              <a href="../${w.citizenship_doc}" target="_blank" class="btn btn-outline btn-sm">Citizenship</a>
+              ${w.cv_document ? `<a href="../${w.cv_document}" target="_blank" class="btn btn-outline btn-sm">CV</a>` : ''}
+            </td>
+            <td>
+              <button class="btn btn-primary btn-sm" onclick="verifyWorker(${w.id},'approve')">Approve</button>
+              <button class="btn btn-outline btn-sm" onclick="rejectWorker(${w.id})">Reject</button>
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+async function verifyWorker(workerId, action, reason = "") {
+  const { data } = await api("/admin/verify_worker.php", { method: "POST", body: { worker_id: workerId, action, reason } });
+  alert(data.message); loadPending(); loadDashboard();
+}
+function rejectWorker(workerId) {
+  const reason = prompt("Reason for rejection (shown to the professional):");
+  if (reason) verifyWorker(workerId, "reject", reason);
+}
+
+async function loadPayments() {
+  const box = document.getElementById("paymentsList");
+  const { data } = await api("/admin/pending_payments.php");
+  if (!data.success) { box.innerHTML = "<p>Could not load.</p>"; return; }
+
+  const rows = [
+    ...data.bookings.map(p => ({ ...p, type: "booking", who: `${esc(p.customer_name)} to ${esc(p.worker_name)}`, what: esc(p.category_name) })),
+    ...data.memberships.map(p => ({ ...p, type: "membership", who: esc(p.customer_name), what: `${esc(p.plan_name)} membership` })),
+    ...data.subscriptions.map(p => ({ ...p, type: "subscription", who: esc(p.worker_name), what: `${esc(p.plan_name)} subscription` })),
+  ];
+
+  if (!rows.length) { box.innerHTML = `<div class="empty-state">Nothing awaiting verification.</div>`; return; }
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Type</th><th>Who</th><th>Amount</th><th>Reference</th><th>Proof</th><th></th></tr></thead>
+      <tbody>
+        ${rows.map(p => `
+          <tr>
+            <td>${p.what}</td>
+            <td>${p.who}</td>
+            <td>Rs ${Number(p.amount).toLocaleString()}</td>
+            <td>${esc(p.proof_reference || '-')}</td>
+            <td>${p.proof_image ? `<a href="../${p.proof_image}" target="_blank"><img class="proof-thumb" src="../${p.proof_image}"></a>` : '-'}</td>
+            <td>
+              <button class="btn btn-primary btn-sm" onclick="verifyPayment('${p.type}', ${p.id}, 'approve')">Approve</button>
+              <button class="btn btn-outline btn-sm" onclick="rejectPayment('${p.type}', ${p.id})">Reject</button>
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+async function verifyPayment(type, id, action, reason = "") {
+  const { data } = await api("/admin/verify_payment.php", { method: "POST", body: { type, id, action, reason } });
+  alert(data.message); loadPayments(); loadDashboard();
+}
+function rejectPayment(type, id) {
+  const reason = prompt("Why is this being rejected?");
+  if (reason) verifyPayment(type, id, "reject", reason);
+}
+
+async function loadWithdrawals() {
+  const box = document.getElementById("withdrawalsList");
+  const { data } = await api("/admin/withdrawals.php");
+  if (!data.success) { box.innerHTML = "<p>Could not load.</p>"; return; }
+  if (!data.withdrawals.length) { box.innerHTML = `<div class="empty-state">No withdrawal requests right now.</div>`; return; }
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Professional</th><th>Amount</th><th>Method</th><th>Details</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${data.withdrawals.map(w => `
+          <tr>
+            <td>${esc(w.worker_name)}<br><span style="color:var(--slate);font-size:12.5px;">${esc(w.worker_email)}</span></td>
+            <td>Rs ${Number(w.amount).toLocaleString()}</td>
+            <td>${w.method}</td>
+            <td>${esc(w.account_details)}</td>
+            <td>${badge(w.status)}</td>
+            <td>
+              ${w.status === 'pending' ? `<button class="btn btn-primary btn-sm" onclick="processWithdrawal(${w.id},'approve')">Approve</button><button class="btn btn-outline btn-sm" onclick="rejectWithdrawal(${w.id})">Reject</button>` : ''}
+              ${w.status === 'approved' ? `<button class="btn btn-primary btn-sm" onclick="processWithdrawal(${w.id},'mark_paid')">Mark Paid</button>` : ''}
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+async function processWithdrawal(id, action, note = "") {
+  const { data } = await api("/admin/process_withdrawal.php", { method: "POST", body: { withdrawal_id: id, action, admin_note: note } });
+  alert(data.message); loadWithdrawals(); loadDashboard();
+}
+function rejectWithdrawal(id) {
+  const note = prompt("Reason for rejection:");
+  if (note) processWithdrawal(id, "reject", note);
+}
+
+async function loadCategories() {
+  const box = document.getElementById("categoriesList");
+  const { data } = await api("/admin/manage_category.php");
+  if (!data.success) { box.innerHTML = "<p>Could not load.</p>"; return; }
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Icon</th><th>Name</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${data.categories.map(c => `
+          <tr>
+            <td>${c.icon}</td>
+            <td>${esc(c.name)}</td>
+            <td>${badge(c.status)}</td>
+            <td>
+              ${c.status === 'active'
+                ? `<button class="btn btn-outline btn-sm" onclick="categoryAction('deactivate', ${c.id})">Deactivate</button>`
+                : `<button class="btn btn-outline btn-sm" onclick="categoryAction('reactivate', ${c.id})">Reactivate</button>`}
+              <button class="btn btn-outline btn-sm" onclick="deleteCategory(${c.id})">Delete</button>
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+async function categoryAction(action, id) {
+  const { data } = await api("/admin/manage_category.php", { method: "POST", body: { action, id } });
+  alert(data.message); loadCategories();
+}
+function deleteCategory(id) {
+  if (confirm("Delete this category? This can't be undone.")) categoryAction("delete", id);
+}
+document.getElementById("addCategoryForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const { data } = await api("/admin/manage_category.php", { method: "POST", body: { action: "add", name: newCatName.value, icon: newCatIcon.value || "🔧" } });
+  alert(data.message);
+  if (data.success) { document.getElementById("addCategoryForm").reset(); loadCategories(); }
+});
+
+async function loadWarranty() {
+  const box = document.getElementById("warrantyList");
+  const { data } = await api("/admin/warranty_claims.php");
+  if (!data.success) { box.innerHTML = "<p>Could not load.</p>"; return; }
+  if (!data.claims.length) { box.innerHTML = `<div class="empty-state">No open claims.</div>`; return; }
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Booking</th><th>Customer</th><th>Professional</th><th>Issue</th><th></th></tr></thead>
+      <tbody>
+        ${data.claims.map(c => `
+          <tr>
+            <td>#${c.booking_id} - ${esc(c.category_name)}</td>
+            <td>${esc(c.customer_name)}</td>
+            <td>${esc(c.worker_name)}</td>
+            <td>${esc(c.issue_description)}</td>
+            <td>
+              <button class="btn btn-primary btn-sm" onclick="resolveClaim(${c.id},'resolve')">Resolve</button>
+              <button class="btn btn-outline btn-sm" onclick="resolveClaim(${c.id},'reject')">Reject</button>
+            </td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+async function resolveClaim(id, action) {
+  const note = prompt("Note for the customer (optional):") || "";
+  const { data } = await api("/admin/warranty_claims.php", { method: "POST", body: { claim_id: id, action, admin_note: note } });
+  alert(data.message); loadWarranty(); loadDashboard();
+}
+
+async function loadContact() {
+  const box = document.getElementById("contactList");
+  const { data } = await api("/admin/contact_messages.php");
+  if (!data.success) { box.innerHTML = "<p>Could not load.</p>"; return; }
+  if (!data.messages.length) { box.innerHTML = `<div class="empty-state">No messages.</div>`; return; }
+
+  box.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>From</th><th>Subject</th><th>Message</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${data.messages.map(m => `
+          <tr>
+            <td>${esc(m.name)}<br><span style="color:var(--slate);font-size:12.5px;">${esc(m.email)}</span></td>
+            <td>${esc(m.subject)}</td>
+            <td style="max-width:280px;">${esc(m.message)}</td>
+            <td>${badge(m.status)}</td>
+            <td>${m.status === 'new' ? `<button class="btn btn-outline btn-sm" onclick="resolveMessage(${m.id})">Mark Resolved</button>` : ''}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+async function resolveMessage(id) {
+  const { data } = await api("/admin/contact_messages.php", { method: "POST", body: { message_id: id } });
+  alert(data.message); loadContact();
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+(async () => {
+  const user = await requireAuthServer(["admin"]);
+  if (!user) return;
+  loadDashboard();
+  loadPending();
+  loadPayments();
+  loadWithdrawals();
+  loadCategories();
+  loadWarranty();
+  loadContact();
+})();
+</script>
+</body>
+</html>

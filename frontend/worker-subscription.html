@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subscription — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .plans-grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;max-width:920px;margin:0 auto;}
+  .plan-card{background:var(--card);border:2px solid var(--line);border-radius:var(--radius-l);padding:30px;text-align:center;}
+  .plan-card.featured{border-color:var(--orange-600);position:relative;}
+  .plan-card.featured::before{content:"Best Value";position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--orange-600);color:#fff;font-size:12px;font-weight:700;padding:4px 14px;border-radius:999px;}
+  .plan-price{font-family:var(--font-display);font-size:34px;color:var(--navy-900);margin:12px 0 4px;}
+  .plan-price span{font-size:14px;color:var(--slate);font-weight:400;}
+  .plan-perks{text-align:left;margin:20px 0;padding:0;list-style:none;font-size:13.5px;}
+  .plan-perks li{padding:6px 0;color:var(--slate);}
+  .plan-perks li::before{content:"✓ ";color:var(--orange-600);font-weight:700;}
+  .current-badge{display:inline-block;background:#E7F6EE;color:#146C43;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:10px;}
+</style>
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<div class="dash">
+  <aside class="dash-sidebar">
+    <a href="dashboard-worker.html">📋 Job Requests</a>
+    <a href="wallet.html">💰 Wallet</a>
+    <a href="worker-subscription.html" class="active">⭐ Subscription</a>
+  </aside>
+
+  <main class="dash-main">
+    <h1>Grow Your Business</h1>
+    <p id="currentPlanNote" style="color:var(--slate);margin-top:-14px;margin-bottom:28px;"></p>
+    <div class="plans-grid-3" id="plansGrid"><p>Loading plans…</p></div>
+  </main>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script src="assets/js/payment-modal.js"></script>
+<script>
+let currentPlanId = null;
+
+async function loadStatus() {
+  const { data } = await api("/subscription/status.php");
+  if (data.success) {
+    currentPlanId = data.subscription.plan_id || null;
+    document.getElementById("currentPlanNote").textContent = data.subscription.commission_override_percent !== null
+      ? `You're on the ${data.subscription.name} plan — ${data.subscription.commission_override_percent}% commission.`
+      : `You're currently on the Free plan (10% commission applies).`;
+  }
+}
+
+async function loadPlans() {
+  const { data } = await api("/subscription/plans.php");
+  const grid = document.getElementById("plansGrid");
+  if (!data.success || !data.plans.length) { grid.innerHTML = "<p>Could not load plans.</p>"; return; }
+
+  grid.innerHTML = data.plans.map(p => `
+    <div class="plan-card ${p.name === 'Premium' ? 'featured' : ''}">
+      ${currentPlanId === p.id ? '<span class="current-badge">Current Plan</span><br>' : ''}
+      <h3 style="font-size:19px;">${esc(p.name)}</h3>
+      <div class="plan-price">${p.price > 0 ? 'Rs ' + Number(p.price).toLocaleString() : 'Free'}${p.price > 0 ? `<span>/month</span>` : ''}</div>
+      <ul class="plan-perks"><li>${esc(p.perks)}</li></ul>
+      <button class="btn ${p.name === 'Premium' ? 'btn-primary' : 'btn-outline'} btn-block" onclick="choosePlan(${p.id}, ${p.price}, '${esc(p.name)}')" ${currentPlanId === p.id ? 'disabled' : ''}>
+        ${currentPlanId === p.id ? 'Active' : (p.price > 0 ? 'Subscribe' : 'Switch to Free')}
+      </button>
+    </div>
+  `).join("");
+}
+
+function choosePlan(planId, price, name) {
+  if (price <= 0) { alert("Your subscription will return to Free automatically when your current plan expires."); return; }
+  openPaymentModal({ type: "subscription", id: planId, amount: price, allowAuto: false, onDone: () => { loadStatus(); loadPlans(); } });
+}
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+(async () => {
+  const user = await requireAuthServer(["worker"]);
+  if (!user) return;
+  await loadStatus();
+  await loadPlans();
+})();
+</script>
+</body>
+</html>

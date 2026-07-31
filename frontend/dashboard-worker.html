@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Professional Dashboard — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions">
+      <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--slate);">
+        <input type="checkbox" id="availabilityToggle"> Available for jobs
+      </label>
+      <div id="navAuthArea"></div>
+    </div>
+  </div>
+</header>
+
+<div class="dash">
+  <aside class="dash-sidebar">
+    <a href="dashboard-worker.html" class="active">📋 Job Requests</a>
+    <a href="wallet.html">💰 Wallet</a>
+    <a href="worker-subscription.html">⭐ Subscription</a>
+  </aside>
+
+  <main class="dash-main">
+    <h1>Professional Dashboard</h1>
+
+    <div class="stat-grid" id="statGrid">
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Net Earned (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Platform Commission (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Completed Jobs</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Rating</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>Booking Requests</h2>
+      <div id="bookingsList"><p>Loading…</p></div>
+    </div>
+  </main>
+</div>
+
+<!-- Completion report modal -->
+<div class="modal-overlay" id="completeModal">
+  <div class="modal">
+    <button class="modal-close" id="closeCompleteModal">✕</button>
+    <h2>Complete This Job</h2>
+    <p class="auth-sub">Fill this in before the job can be marked completed — the customer and admin will be able to see it.</p>
+    <div class="alert" id="completeAlert"></div>
+    <form id="completeForm">
+      <input type="hidden" id="completeBookingId">
+      <div class="field"><label>What work did you do?</label><textarea id="workDone" rows="3" required placeholder="e.g. Replaced the kitchen tap and fixed the leaking pipe under the sink"></textarea></div>
+      <div class="field"><label>What changes did you make? (optional)</label><textarea id="changesMade" rows="2" placeholder="e.g. Upgraded to a brass fitting instead of the old plastic one"></textarea></div>
+      <div class="field-row">
+        <div class="field"><label>Labour cost (Rs)</label><input type="number" id="labourCost" min="0" step="0.01" value="0" required></div>
+        <div class="field"><label>Material cost (Rs)</label><input type="number" id="materialCost" min="0" step="0.01" value="0" required></div>
+      </div>
+      <div class="field"><label>Total charged to customer (Rs)</label><input type="number" id="totalCharge" min="0" step="0.01" required></div>
+      <button class="btn btn-primary btn-lg btn-block">Submit &amp; Mark Completed</button>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+(async () => {
+  const user = await requireAuthServer(["worker"]);
+  if (!user) return;
+  loadEarnings();
+  loadBookings();
+})();
+
+document.getElementById("availabilityToggle").addEventListener("change", async (e) => {
+  await api("/worker/set_availability.php", { method: "POST", body: { is_available: e.target.checked } });
+});
+
+async function loadEarnings() {
+  const { data } = await api("/worker/earnings.php");
+  if (!data.success) return;
+  const cards = document.querySelectorAll("#statGrid .stat-value");
+  cards[0].textContent = Number(data.earnings.total_earned).toLocaleString();
+  cards[1].textContent = Number(data.earnings.total_commission_paid).toLocaleString();
+  cards[2].textContent = data.earnings.completed_jobs;
+  cards[3].textContent = data.earnings.rating_avg || "—";
+}
+
+async function loadBookings() {
+  const list = document.getElementById("bookingsList");
+  const { data } = await api("/booking/list.php");
+  if (!data.success) { list.innerHTML = "<p>Could not load bookings.</p>"; return; }
+  if (!data.bookings.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div>No booking requests yet.</div>`;
+    return;
+  }
+
+  list.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Service</th><th>Customer</th><th>Date</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${data.bookings.map(b => `
+          <tr>
+            <td>${b.icon} ${esc(b.category_name)}<br><span style="color:var(--slate);font-size:12.5px;">${esc(b.address || '')}</span></td>
+            <td>${esc(b.customer_name)}<br><span style="color:var(--slate);font-size:12.5px;">${esc(b.customer_phone||'')}</span></td>
+            <td>${b.booking_date} ${b.booking_time}</td>
+            <td>${badge(b.status)}</td>
+            <td>${actionsFor(b)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function actionsFor(b) {
+  if (b.status === "pending") return `
+    <button class="btn btn-primary btn-sm" onclick="respond(${b.id},'accept')">Accept</button>
+    <button class="btn btn-outline btn-sm" onclick="respond(${b.id},'reject')">Reject</button>`;
+  if (b.status === "accepted") return `<button class="btn btn-primary btn-sm" onclick="updateStatus(${b.id},'on_the_way')">Mark: On the way</button>`;
+  if (b.status === "on_the_way") return `<button class="btn btn-primary btn-sm" onclick="updateStatus(${b.id},'in_progress')">Mark: Started</button>`;
+  if (b.status === "in_progress") return `<button class="btn btn-primary btn-sm" onclick="openCompleteModal(${b.id})">Mark: Completed</button>`;
+  if (b.status === "completed") return `
+    <button class="btn btn-outline btn-sm" onclick="markCash(${b.id})">Mark Paid (Cash)</button>
+    <button class="btn btn-text btn-sm" onclick="viewReport(${b.id})">View Report</button>`;
+  return "";
+}
+
+function openCompleteModal(bookingId) {
+  document.getElementById("completeBookingId").value = bookingId;
+  document.getElementById("completeForm").reset();
+  document.getElementById("completeAlert").classList.remove("show");
+  document.getElementById("completeModal").classList.add("open");
+}
+document.getElementById("closeCompleteModal").addEventListener("click", () => document.getElementById("completeModal").classList.remove("open"));
+
+// Auto-suggest the total as labour+material — the worker can still edit it directly.
+function suggestTotal() {
+  const total = (Number(labourCost.value) || 0) + (Number(materialCost.value) || 0);
+  document.getElementById("totalCharge").value = total.toFixed(2);
+}
+document.getElementById("labourCost").addEventListener("input", suggestTotal);
+document.getElementById("materialCost").addEventListener("input", suggestTotal);
+
+document.getElementById("completeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const alertBox = document.getElementById("completeAlert");
+  const { data } = await api("/booking/complete.php", {
+    method: "POST",
+    body: {
+      booking_id: Number(completeBookingId.value),
+      work_done: workDone.value,
+      changes_made: changesMade.value,
+      labour_cost: Number(labourCost.value),
+      material_cost: Number(materialCost.value),
+      total_charge: Number(totalCharge.value),
+    }
+  });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, data.message, "success");
+  setTimeout(() => {
+    document.getElementById("completeModal").classList.remove("open");
+    loadBookings(); loadEarnings();
+  }, 1000);
+});
+
+async function viewReport(bookingId) {
+  const { data } = await api(`/booking/report.php?booking_id=${bookingId}`);
+  if (!data.success) { alert(data.message); return; }
+  const r = data.report;
+  alert(
+    `Work done: ${r.work_done}\n` +
+    (r.changes_made ? `Changes made: ${r.changes_made}\n` : "") +
+    `Labour cost: Rs ${Number(r.labour_cost).toLocaleString()}\n` +
+    `Material cost: Rs ${Number(r.material_cost).toLocaleString()}\n` +
+    `Total charged: Rs ${Number(r.total_charge).toLocaleString()}`
+  );
+}
+
+async function respond(id, action) {
+  const { data } = await api("/booking/respond.php", { method: "POST", body: { booking_id: id, action } });
+  alert(data.message); loadBookings();
+}
+async function updateStatus(id, status) {
+  const { data } = await api("/booking/update_status.php", { method: "POST", body: { booking_id: id, status } });
+  alert(data.message); loadBookings(); loadEarnings();
+}
+async function markCash(id) {
+  const { data } = await api("/payment/mark_cash.php", { method: "POST", body: { booking_id: id } });
+  alert(data.message); loadBookings(); loadEarnings();
+}
+function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+</script>
+</body>
+</html>

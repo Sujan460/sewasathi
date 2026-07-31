@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wallet — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<div class="dash">
+  <aside class="dash-sidebar">
+    <a href="dashboard-worker.html">📋 Job Requests</a>
+    <a href="wallet.html" class="active">💰 Wallet</a>
+    <a href="worker-subscription.html">⭐ Subscription</a>
+  </aside>
+
+  <main class="dash-main">
+    <h1>Wallet</h1>
+
+    <div class="stat-grid" id="statGrid">
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Available Balance (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Pending Balance (Rs)</div></div>
+      <div class="stat-card"><div class="stat-value">—</div><div class="stat-label">Total Withdrawn (Rs)</div></div>
+    </div>
+    <p style="font-size:12.5px;color:var(--slate);margin-top:-16px;margin-bottom:28px;">
+      Pending balance clears to Available 24 hours after a payment completes.
+    </p>
+
+    <div class="panel">
+      <h2>Request a Withdrawal</h2>
+      <div class="alert" id="withdrawAlert"></div>
+      <form id="withdrawForm">
+        <div class="field-row">
+          <div class="field"><label>Amount (Rs)</label><input type="number" id="withdrawAmount" min="1" step="0.01" required></div>
+          <div class="field">
+            <label>Payout method</label>
+            <select id="withdrawMethod"><option value="esewa">eSewa</option><option value="bank">Bank Transfer</option></select>
+          </div>
+        </div>
+        <div class="field"><label>Account details</label><input type="text" id="withdrawAccount" placeholder="eSewa ID or bank account number" required></div>
+        <button class="btn btn-primary btn-lg">Request Withdrawal</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Withdrawal History</h2>
+      <div id="withdrawHistory"><p>Loading…</p></div>
+    </div>
+  </main>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+async function loadWallet() {
+  const { data } = await api("/wallet/summary.php");
+  if (!data.success) return;
+  const cards = document.querySelectorAll("#statGrid .stat-value");
+  cards[0].textContent = Number(data.wallet.available_balance).toLocaleString();
+  cards[1].textContent = Number(data.wallet.pending_balance).toLocaleString();
+  cards[2].textContent = Number(data.wallet.total_withdrawn).toLocaleString();
+
+  const history = document.getElementById("withdrawHistory");
+  if (!data.withdrawal_history.length) {
+    history.innerHTML = `<div class="empty-state">No withdrawal requests yet.</div>`;
+    return;
+  }
+  history.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Amount</th><th>Method</th><th>Status</th><th>Requested</th></tr></thead>
+      <tbody>
+        ${data.withdrawal_history.map(w => `
+          <tr>
+            <td>Rs ${Number(w.amount).toLocaleString()}</td>
+            <td>${w.method}</td>
+            <td>${badge(w.status)}</td>
+            <td>${w.requested_at}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+document.getElementById("withdrawForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const alertBox = document.getElementById("withdrawAlert");
+  const { data } = await api("/wallet/request_withdrawal.php", {
+    method: "POST",
+    body: { amount: Number(withdrawAmount.value), method: withdrawMethod.value, account_details: withdrawAccount.value }
+  });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, data.message, "success");
+  document.getElementById("withdrawForm").reset();
+  loadWallet();
+});
+
+(async () => {
+  const user = await requireAuthServer(["worker"]);
+  if (!user) return;
+  loadWallet();
+})();
+</script>
+</body>
+</html>

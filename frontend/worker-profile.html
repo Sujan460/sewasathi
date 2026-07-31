@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Professional Profile — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+<style>
+  .profile-wrap{max-width:800px;margin:0 auto;padding:48px 24px;}
+  .profile-header{display:flex;gap:22px;align-items:center;margin-bottom:28px;}
+  .profile-avatar{width:88px;height:88px;border-radius:50%;background:var(--navy-900);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:30px;flex-shrink:0;}
+  .profile-header h1{font-size:26px;margin-bottom:4px;}
+  .review-item{border-bottom:1px solid var(--line);padding:16px 0;}
+  .review-item:last-child{border-bottom:none;}
+</style>
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<div class="profile-wrap" id="profileContent">
+  <p>Loading profile…</p>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+const workerId = new URLSearchParams(window.location.search).get("id");
+
+async function loadProfile() {
+  const content = document.getElementById("profileContent");
+  if (!workerId) { content.innerHTML = "<p>No professional specified.</p>"; return; }
+
+  const { data } = await api(`/worker/profile.php?id=${workerId}`);
+  if (!data.success) { content.innerHTML = `<div class="empty-state">${esc(data.message)}</div>`; return; }
+
+  const w = data.worker;
+  content.innerHTML = `
+    <div class="profile-header">
+      <div class="profile-avatar">${initials(w.name)}</div>
+      <div>
+        <h1>${esc(w.name)} <span class="pro-badge" style="position:static;">✓ Verified</span></h1>
+        <p class="pro-role">${esc(w.profession)} · ${w.experience_years} yrs experience · ${esc(w.service_area || '')}</p>
+        <p class="pro-rating">${'★'.repeat(Math.round(w.rating_avg)) || '☆'} <span>${w.rating_avg || 'New'} (${w.rating_count} reviews)</span></p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>About</h2>
+      <p style="color:var(--slate);">${esc(w.bio || 'No bio provided yet.')}</p>
+      <p style="font-weight:600;margin-top:14px;">Rs ${Number(w.hourly_rate).toLocaleString()}/hr</p>
+    </div>
+
+    <div class="panel">
+      <h2>Services Offered</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${w.categories.map(c => `<span class="badge badge-active">${c.icon} ${esc(c.name)}</span>`).join("") || '<p style="color:var(--slate);">None listed.</p>'}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Reviews (${w.reviews.length})</h2>
+      ${w.reviews.length ? w.reviews.map(r => `
+        <div class="review-item">
+          <p style="margin:0 0 4px;color:var(--orange-600);">${'★'.repeat(r.rating)}${'☆'.repeat(5-r.rating)} <strong style="color:var(--ink);font-size:14px;">${esc(r.customer_name)}</strong></p>
+          <p style="margin:0;color:var(--slate);font-size:14px;">${esc(r.comment || '')}</p>
+        </div>
+      `).join("") : '<div class="empty-state">No reviews yet.</div>'}
+    </div>
+
+    <a href="services.html?category=${w.categories[0]?.id || ''}" class="btn btn-primary btn-lg btn-block">Book This Professional</a>
+  `;
+}
+
+function initials(name) { return name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase(); }
+function esc(s) { const d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML; }
+
+loadProfile();
+</script>
+</body>
+</html>

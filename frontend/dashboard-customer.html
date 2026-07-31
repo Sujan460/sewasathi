@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Bookings — SewaSathi</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<div class="dash">
+  <aside class="dash-sidebar">
+    <a href="dashboard-customer.html" class="active">📋 My Bookings</a>
+    <a href="services.html">🔍 Find a Professional</a>
+    <a href="membership.html">💳 Membership</a>
+  </aside>
+
+  <main class="dash-main">
+    <h1>My Bookings</h1>
+    <div class="panel">
+      <div id="bookingsList"><p>Loading…</p></div>
+    </div>
+  </main>
+</div>
+
+<!-- Review modal -->
+<div class="modal-overlay" id="reviewModal">
+  <div class="modal">
+    <button class="modal-close" id="closeReviewModal">✕</button>
+    <h2>Rate this professional</h2>
+    <div class="alert" id="reviewAlert"></div>
+    <form id="reviewForm">
+      <input type="hidden" id="reviewBookingId">
+      <div class="field">
+        <label>Rating</label>
+        <select id="rating"><option value="5">★★★★★ Excellent</option><option value="4">★★★★ Good</option><option value="3">★★★ Okay</option><option value="2">★★ Poor</option><option value="1">★ Very poor</option></select>
+      </div>
+      <div class="field"><label>Comment (optional)</label><textarea id="comment" rows="3"></textarea></div>
+      <button class="btn btn-primary btn-lg btn-block">Submit Review</button>
+    </form>
+  </div>
+</div>
+
+<!-- Warranty claim modal -->
+<div class="modal-overlay" id="warrantyModal">
+  <div class="modal">
+    <button class="modal-close" id="closeWarrantyModal">✕</button>
+    <h2>Report a Warranty Issue</h2>
+    <p class="auth-sub">Every completed booking is covered for 15 days. Tell us what's wrong and we'll follow up.</p>
+    <div class="alert" id="warrantyAlert"></div>
+    <form id="warrantyForm">
+      <input type="hidden" id="warrantyBookingId">
+      <div class="field"><label>What's the issue?</label><textarea id="warrantyDescription" rows="4" required></textarea></div>
+      <button class="btn btn-primary btn-lg btn-block">Submit Claim</button>
+    </form>
+  </div>
+</div>
+
+<!-- Job completion report modal -->
+<div class="modal-overlay" id="reportModal">
+  <div class="modal">
+    <button class="modal-close" id="closeReportModal">✕</button>
+    <h2>Completion Report</h2>
+    <div id="reportContent"><p>Loading…</p></div>
+  </div>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script src="assets/js/payment-modal.js"></script>
+<script>
+(async () => {
+  const user = await requireAuthServer(["customer"]);
+  if (!user) return;
+  loadBookings();
+})();
+
+async function loadBookings() {
+  const list = document.getElementById("bookingsList");
+  const { data } = await api("/booking/list.php");
+  if (!data.success) { list.innerHTML = `<p>Could not load bookings.</p>`; return; }
+  if (!data.bookings.length) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div>No bookings yet.<br><a href="services.html" class="btn btn-primary" style="margin-top:14px;">Find a Professional</a></div>`;
+    return;
+  }
+
+  list.innerHTML = `
+    <table class="data-table">
+      <thead><tr><th>Service</th><th>Professional</th><th>Date</th><th>Amount</th><th>Status</th><th>Payment</th><th>Warranty</th><th></th></tr></thead>
+      <tbody>
+        ${data.bookings.map(b => `
+          <tr>
+            <td>${b.icon} ${escapeHtml(b.category_name)}</td>
+            <td>${escapeHtml(b.worker_name)}</td>
+            <td>${b.booking_date} ${b.booking_time}</td>
+            <td>Rs ${Number(b.amount).toLocaleString()}</td>
+            <td>${badge(b.status)}</td>
+            <td>${b.payment_status ? badge(b.payment_status) : '—'}</td>
+            <td>${warrantyCell(b)}</td>
+            <td>${actionsFor(b)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function warrantyCell(b) {
+  if (!b.warranty_expires_at) return '—';
+  const expired = new Date(b.warranty_expires_at) < new Date();
+  if (expired) return '<span style="color:var(--slate);font-size:12.5px;">Expired</span>';
+  return `<button class="btn btn-outline btn-sm" onclick="openWarrantyClaim(${b.id})">Report Issue</button>`;
+}
+
+function openWarrantyClaim(bookingId) {
+  document.getElementById("warrantyBookingId").value = bookingId;
+  document.getElementById("warrantyDescription").value = "";
+  document.getElementById("warrantyAlert").classList.remove("show");
+  document.getElementById("warrantyModal").classList.add("open");
+}
+document.getElementById("closeWarrantyModal").addEventListener("click", () => document.getElementById("warrantyModal").classList.remove("open"));
+
+document.getElementById("warrantyForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const alertBox = document.getElementById("warrantyAlert");
+  const { data } = await api("/warranty/submit_claim.php", {
+    method: "POST",
+    body: { booking_id: Number(warrantyBookingId.value), issue_description: warrantyDescription.value }
+  });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, data.message, "success");
+  setTimeout(() => document.getElementById("warrantyModal").classList.remove("open"), 1400);
+});
+
+function actionsFor(b) {
+  if (b.status === "pending") return `<button class="btn btn-outline btn-sm" onclick="cancelBooking(${b.id})">Cancel</button>`;
+
+  let paymentAction = "";
+  if (b.status === "completed" && b.payment_status === "pending") paymentAction = `<span style="color:var(--slate);font-size:12.5px;">Awaiting verification</span>`;
+  else if (b.status === "completed" && !b.payment_status) paymentAction = `<button class="btn btn-primary btn-sm" onclick="payNow(${b.id}, ${b.amount})">Pay Now</button>`;
+  else if (b.status === "completed" && b.payment_status === "failed") paymentAction = `<button class="btn btn-primary btn-sm" onclick="payNow(${b.id}, ${b.amount})">Retry Payment</button>`;
+  else if (b.status === "completed" && b.payment_status === "complete") paymentAction = `<button class="btn btn-outline btn-sm" onclick="openReview(${b.id})">Rate</button>`;
+
+  const reportAction = b.status === "completed" ? `<button class="btn btn-text btn-sm" onclick="viewReport(${b.id})">View Report</button>` : "";
+  return paymentAction + reportAction;
+}
+
+async function viewReport(bookingId) {
+  document.getElementById("reportModal").classList.add("open");
+  const content = document.getElementById("reportContent");
+  content.innerHTML = "<p>Loading…</p>";
+
+  const { data } = await api(`/booking/report.php?booking_id=${bookingId}`);
+  if (!data.success) { content.innerHTML = `<div class="empty-state">${escapeHtml(data.message)}</div>`; return; }
+
+  const r = data.report;
+  content.innerHTML = `
+    <p style="color:var(--slate);font-size:13px;margin-bottom:16px;">${escapeHtml(data.booking.category_name)} by ${escapeHtml(data.booking.worker_name)}</p>
+    <div class="panel" style="padding:16px;margin-bottom:14px;">
+      <strong style="font-size:13px;">Work done</strong>
+      <p style="margin:6px 0 0;">${escapeHtml(r.work_done)}</p>
+    </div>
+    ${r.changes_made ? `
+    <div class="panel" style="padding:16px;margin-bottom:14px;">
+      <strong style="font-size:13px;">Changes made</strong>
+      <p style="margin:6px 0 0;">${escapeHtml(r.changes_made)}</p>
+    </div>` : ""}
+    <table class="data-table">
+      <tbody>
+        <tr><td>Labour cost</td><td>Rs ${Number(r.labour_cost).toLocaleString()}</td></tr>
+        <tr><td>Material cost</td><td>Rs ${Number(r.material_cost).toLocaleString()}</td></tr>
+        <tr><td><strong>Total charged</strong></td><td><strong>Rs ${Number(r.total_charge).toLocaleString()}</strong></td></tr>
+      </tbody>
+    </table>
+  `;
+}
+document.getElementById("closeReportModal").addEventListener("click", () => document.getElementById("reportModal").classList.remove("open"));
+
+async function cancelBooking(id) {
+  if (!confirm("Cancel this booking?")) return;
+  const { data } = await api("/booking/cancel.php", { method: "POST", body: { booking_id: id } });
+  alert(data.message);
+  loadBookings();
+}
+
+function payNow(bookingId, amount) {
+  openPaymentModal({ type: "booking", id: bookingId, amount, onDone: loadBookings });
+}
+
+function openReview(bookingId) {
+  document.getElementById("reviewBookingId").value = bookingId;
+  document.getElementById("reviewModal").classList.add("open");
+}
+document.getElementById("closeReviewModal").addEventListener("click", () => document.getElementById("reviewModal").classList.remove("open"));
+
+document.getElementById("reviewForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const alertBox = document.getElementById("reviewAlert");
+  const { data } = await api("/review/submit.php", {
+    method: "POST",
+    body: { booking_id: Number(reviewBookingId.value), rating: Number(rating.value), comment: comment.value }
+  });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, data.message, "success");
+  setTimeout(() => { document.getElementById("reviewModal").classList.remove("open"); loadBookings(); }, 1000);
+});
+
+function escapeHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Become a Professional — SewaSathi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600&family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+  </div>
+</header>
+
+<div class="auth-wrap">
+  <div class="auth-card auth-card--wide" id="registerCard">
+    <h1>Join as a Professional</h1>
+    <p class="auth-sub">Set your own rate, choose your hours. Your account is reviewed before it goes live.</p>
+    <div class="alert" id="alertBox"></div>
+
+    <form id="workerForm">
+      <div class="field-row">
+        <div class="field"><label>Full name</label><input type="text" id="fullName" required></div>
+        <div class="field"><label>Phone</label><input type="text" id="phone" required></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Email</label><input type="email" id="email" required></div>
+        <div class="field"><label>Password</label><input type="password" id="password" minlength="6" required></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Profession / headline</label><input type="text" id="profession" placeholder="e.g. Electrician" required></div>
+        <div class="field"><label>Years of experience</label><input type="number" id="experience_years" min="0" value="1"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Hourly rate (NPR)</label><input type="number" id="hourly_rate" min="0" required></div>
+        <div class="field"><label>Service area</label><input type="text" id="service_area" placeholder="e.g. Lakeside, Pokhara"></div>
+      </div>
+
+      <div class="field">
+        <label>Services you offer</label>
+        <div class="checkbox-group" id="categoryChips">Loading categories…</div>
+      </div>
+
+      <div class="field"><label>Short bio</label><textarea id="bio" rows="3" placeholder="Tell customers about your experience"></textarea></div>
+
+      <div class="field">
+        <label>Citizenship document (JPG, PNG, or PDF — required for verification)</label>
+        <input type="file" id="citizenship_doc" accept=".jpg,.jpeg,.png,.pdf" required>
+      </div>
+      <div class="field">
+        <label>CV / Resume (PDF, DOC, or DOCX — required for verification)</label>
+        <input type="file" id="cv" accept=".pdf,.doc,.docx" required>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Submit for Review</button>
+    </form>
+    <p class="auth-switch">Already registered? <a href="login.html">Log in</a></p>
+  </div>
+
+  <div class="auth-card" id="otpCard" style="display:none;">
+    <h1>Verify your email</h1>
+    <p class="auth-sub">Enter the 6-digit code we emailed you. After this, your documents go to our team for review.</p>
+    <div class="alert" id="otpAlertBox"></div>
+    <div class="field"><label>Verification code</label><input type="text" id="otp" maxlength="6"></div>
+    <button class="btn btn-primary btn-lg btn-block" id="verifyBtn">Verify</button>
+  </div>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+let userId = null;
+let selectedCategories = new Set();
+
+(async function loadCategories() {
+  const { data } = await api("/customer/categories.php");
+  const box = document.getElementById("categoryChips");
+  if (!data.success || !data.categories.length) { box.textContent = "Could not load categories."; return; }
+  box.innerHTML = data.categories.map(c => `
+    <label class="checkbox-chip" data-id="${c.id}">
+      <input type="checkbox" value="${c.id}"> ${c.icon} ${c.name}
+    </label>
+  `).join("");
+  box.querySelectorAll(".checkbox-chip input").forEach(input => {
+    input.addEventListener("change", () => {
+      const chip = input.closest(".checkbox-chip");
+      const id = chip.dataset.id;
+      chip.classList.toggle("checked", input.checked);
+      input.checked ? selectedCategories.add(id) : selectedCategories.delete(id);
+    });
+  });
+})();
+
+document.getElementById("workerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const alertBox = document.getElementById("alertBox");
+
+  if (selectedCategories.size === 0) { showAlert(alertBox, "Select at least one service category.", "error"); return; }
+  if (!citizenship_doc.files.length) { showAlert(alertBox, "Please upload your citizenship document.", "error"); return; }
+  if (citizenship_doc.files[0].size > 5 * 1024 * 1024) { showAlert(alertBox, "Citizenship document must be under 5MB.", "error"); return; }
+  if (!cv.files.length) { showAlert(alertBox, "Please upload your CV/resume.", "error"); return; }
+  if (cv.files[0].size > 5 * 1024 * 1024) { showAlert(alertBox, "CV/resume must be under 5MB. If it's a photo, try compressing it or taking it at a lower resolution.", "error"); return; }
+
+  const fd = new FormData();
+  fd.append("name", fullName.value);
+  fd.append("email", email.value);
+  fd.append("phone", phone.value);
+  fd.append("password", password.value);
+  fd.append("profession", profession.value);
+  fd.append("experience_years", experience_years.value);
+  fd.append("hourly_rate", hourly_rate.value);
+  fd.append("service_area", service_area.value);
+  fd.append("bio", bio.value);
+  selectedCategories.forEach(id => fd.append("category_ids[]", id));
+  fd.append("citizenship_doc", citizenship_doc.files[0]);
+  fd.append("cv", cv.files[0]);
+
+  const { data } = await apiForm("/auth/register_worker.php", fd);
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+
+  userId = data.user_id;
+  document.getElementById("registerCard").style.display = "none";
+  document.getElementById("otpCard").style.display = "block";
+});
+
+document.getElementById("verifyBtn").addEventListener("click", async () => {
+  const alertBox = document.getElementById("otpAlertBox");
+  const { data } = await api("/auth/verify_otp.php", { method: "POST", body: { user_id: userId, otp: otp.value } });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, "Email verified. Your documents are now pending admin review — we'll email you once approved.", "success");
+});
+</script>
+</body>
+</html>

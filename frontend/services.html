@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Find a Professional — SewaSathi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="site-header app-header">
+  <div class="wrap header-inner">
+    <a href="index.html" class="brand"><span class="brand-word">Sewa<em>Sathi</em></span></a>
+    <div class="header-actions"><div id="navAuthArea"></div></div>
+  </div>
+</header>
+
+<main class="section" style="padding-top:48px;">
+  <div class="wrap">
+    <h2 style="margin-bottom:24px;">Find a professional</h2>
+
+    <div class="filters-bar">
+      <select id="categoryFilter"><option value="">All categories</option></select>
+      <input type="text" id="searchInput" placeholder="Search by name or skill">
+      <select id="sortFilter">
+        <option value="rating">Top rated</option>
+        <option value="price_low">Price: low to high</option>
+        <option value="price_high">Price: high to low</option>
+        <option value="experience">Most experienced</option>
+      </select>
+    </div>
+
+    <div class="worker-grid" id="workerGrid">
+      <p>Loading professionals…</p>
+    </div>
+  </div>
+</main>
+
+<!-- Booking modal -->
+<div class="modal-overlay" id="bookingModal">
+  <div class="modal">
+    <button class="modal-close" id="closeModal">✕</button>
+    <h2 id="modalWorkerName" style="margin-bottom:4px;"></h2>
+    <p class="auth-sub" id="modalWorkerRate"></p>
+    <div class="alert" id="modalAlert"></div>
+
+    <form id="bookingForm">
+      <input type="hidden" id="modalWorkerId">
+      <input type="hidden" id="modalCategoryId">
+      <div class="field"><label>What's the problem?</label><textarea id="description" rows="3" required></textarea></div>
+      <div class="field"><label>Address</label><input type="text" id="address" required></div>
+      <div class="field-row">
+        <div class="field"><label>Date</label><input type="date" id="bookingDate" required></div>
+        <div class="field"><label>Time</label><input type="time" id="bookingTime" required></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Request Booking</button>
+    </form>
+  </div>
+</div>
+
+<script src="assets/js/api.js"></script>
+<script src="assets/js/nav.js"></script>
+<script>
+let workers = [];
+
+async function loadCategories() {
+  const { data } = await api("/customer/categories.php");
+  if (!data.success) return;
+  const select = document.getElementById("categoryFilter");
+  data.categories.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.id; opt.textContent = `${c.icon} ${c.name}`;
+    select.appendChild(opt);
+  });
+}
+
+async function loadWorkers() {
+  const grid = document.getElementById("workerGrid");
+  grid.innerHTML = "<p>Loading professionals…</p>";
+
+  const params = new URLSearchParams();
+  if (categoryFilter.value) params.set("category_id", categoryFilter.value);
+  if (searchInput.value) params.set("search", searchInput.value);
+  params.set("sort", sortFilter.value);
+
+  const { data } = await api(`/worker/list.php?${params}`);
+  if (!data.success || !data.workers.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="icon">🔍</div>No professionals found. Try a different search.</div>`;
+    return;
+  }
+  workers = data.workers;
+
+  grid.innerHTML = data.workers.map(w => `
+    <article class="pro-card">
+      <div class="pro-avatar" style="background:${w.id % 2 ? '#EE6C02' : '#0B1E3D'}">${initials(w.name)}</div>
+      <span class="pro-badge">✓ Verified</span>
+      <h3>${escapeHtml(w.name)}</h3>
+      <p class="pro-role">${escapeHtml(w.profession)} · ${w.experience_years} yrs experience</p>
+      <p class="pro-rating">${'★'.repeat(Math.round(w.rating_avg)) || '☆'} <span>${w.rating_avg || 'New'} (${w.rating_count} jobs)</span></p>
+      <p class="pro-price">Rs ${Number(w.hourly_rate).toLocaleString()}/hr</p>
+      <div style="display:flex;gap:8px;">
+        <a href="worker-profile.html?id=${w.id}" class="btn btn-text btn-sm" style="flex:1;">View Profile</a>
+        <button class="btn btn-outline btn-sm" style="flex:1;" onclick="openBooking(${w.id})">Book Now</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+function initials(name) { return name.split(" ").map(n => n[0]).join("").slice(0, 2).toUpperCase(); }
+function escapeHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function openBooking(workerId) {
+  if (!requireAuth(["customer"])) return;
+  const w = workers.find(w => w.id === workerId);
+  document.getElementById("modalWorkerId").value = w.id;
+  document.getElementById("modalWorkerName").textContent = w.name;
+  document.getElementById("modalWorkerRate").textContent = `${w.profession} · Rs ${w.hourly_rate}/hr`;
+  document.getElementById("bookingModal").classList.add("open");
+
+  // Fetch full profile to get category ids offered, default to the first
+  api(`/worker/profile.php?id=${workerId}`).then(({ data }) => {
+    if (data.success && data.worker.categories.length) {
+      document.getElementById("modalCategoryId").value = data.worker.categories[0].id;
+    }
+  });
+}
+
+document.getElementById("closeModal").addEventListener("click", () => document.getElementById("bookingModal").classList.remove("open"));
+
+document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const alertBox = document.getElementById("modalAlert");
+  const { data } = await api("/booking/create.php", {
+    method: "POST",
+    body: {
+      worker_id: Number(modalWorkerId.value),
+      category_id: Number(modalCategoryId.value),
+      description: description.value,
+      address: address.value,
+      date: bookingDate.value,
+      time: bookingTime.value,
+    }
+  });
+  if (!data.success) { showAlert(alertBox, data.message, "error"); return; }
+  showAlert(alertBox, "Booking requested! Redirecting to your bookings…", "success");
+  setTimeout(() => window.location.href = "dashboard-customer.html", 1200);
+});
+
+categoryFilter.addEventListener("change", loadWorkers);
+sortFilter.addEventListener("change", loadWorkers);
+let searchTimer;
+searchInput.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadWorkers, 350); });
+
+(async function initFromUrl() {
+  await loadCategories();
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("search")) document.getElementById("searchInput").value = urlParams.get("search");
+  if (urlParams.get("category")) document.getElementById("categoryFilter").value = urlParams.get("category");
+  loadWorkers();
+})();
+</script>
+</body>
+</html>
