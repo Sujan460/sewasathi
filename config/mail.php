@@ -12,8 +12,8 @@ return [
     "host"       => "smtp.gmail.com",
     "port"       => 587,
     "encryption" => "tls",          // STARTTLS on port 587
-    "username"   => "sujankhanal10k@gmail.com",   // <-- change this
-    "password"   => "gejeoztsyaotqerc",           // <-- App Password, change this
-    "from_email" => "sujankhanal@gmail.com",    // <-- change this
+    "username"   => "",   // <-- change this
+    "password"   => "",           // <-- App Password, change this
+    "from_email" => "",    // <-- change this
     "from_name"  => "SewaSathi",
 ];
